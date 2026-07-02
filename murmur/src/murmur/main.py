@@ -14,7 +14,6 @@ from .hotkey import HotkeyListener
 from .inject import inject_text
 from .ipc import IPCServer
 from .log import setup as _log_setup
-from .transcribe import Transcriber
 from .tray import TrayIcon
 from .wakeword_installer import inject_wakeword_path, install_wakeword
 
@@ -206,6 +205,10 @@ def main():
     if args.headless:
         config.overlay = False
         config.tray = False
+
+    # GigaAM is the only transcriber backend (whisper removed)
+    from .transcribe_gigaam import GigaAMTranscriber as Transcriber
+
     transcriber = Transcriber(config)
     recorder = AudioRecorder()
     _transcribe_lock = threading.Lock()
@@ -215,13 +218,14 @@ def main():
     print(f"Murmur v{__version__} — ready.")
     print()
     device_label = transcriber.device
-    if transcriber._auto_detected:
+    if getattr(transcriber, "_auto_detected", False):
         device_label += "  (auto-detected)"
-    print(f"  {config.hotkey:<6}  hold to record, release to transcribe + inject")
+    inject_mode = "auto-inject" if config.auto_inject else "clipboard"
+    print(f"  {config.hotkey:<6}  hold to record, release to transcribe ({inject_mode})")
     print(f"  language  {config.language}")
-    print(f"  model     {config.model}")
+    print(f"  backend   gigaam")
+    print(f"  model     {config.gigaam_model}")
     print(f"  device    {device_label}")
-    print(f"  compute   {transcriber.compute_type}")
     if config.wake_word:
         print(f'  wake word "{config.wake_word}"')
     print("  Ctrl+C  exit")
@@ -258,29 +262,31 @@ def main():
             return {"running": True}
         elif command == "get_config":
             return {
-                "model": config.model,
+                "gigaam_model": config.gigaam_model,
+                "gigaam_device": config.gigaam_device,
                 "language": config.language,
                 "hotkey": config.hotkey,
-                "device": config.device,
-                "compute_type": config.compute_type,
                 "wake_word": config.wake_word,
                 "wake_word_threshold": config.wake_word_threshold,
                 "inject_delay_ms": config.inject_delay_ms,
+                "auto_inject": config.auto_inject,
+                "offline_mode": config.offline_mode,
             }
         elif command == "configure":
             setting = cmd.get("setting")
             value = cmd.get("value")
             VALID = {
                 "language",
-                "model",
-                "device",
-                "compute_type",
+                "gigaam_model",
+                "gigaam_device",
                 "hotkey",
                 "wake_word",
                 "wake_word_threshold",
                 "inject_delay_ms",
+                "auto_inject",
+                "offline_mode",
             }
-            REQUIRES_RESTART = {"model", "device", "compute_type"}
+            REQUIRES_RESTART = {"gigaam_model", "gigaam_device"}
             if setting not in VALID:
                 return {
                     "error": f"Unknown setting: {setting!r}. Valid: {sorted(VALID)}"
@@ -290,6 +296,10 @@ def main():
                 transcriber._language = str(value)
             elif setting == "inject_delay_ms":
                 config.inject_delay_ms = int(value)
+            elif setting == "auto_inject":
+                config.auto_inject = bool(value)
+            elif setting == "offline_mode":
+                config.offline_mode = bool(value)
             elif setting == "wake_word_threshold":
                 config.wake_word_threshold = float(value)
             elif setting == "hotkey":
@@ -415,7 +425,7 @@ def main():
                     return
         if text:
             print(f"\r→  {text}{' ' * 10}")
-            inject_text(text, delay_ms=config.inject_delay_ms)
+            inject_text(text, delay_ms=config.inject_delay_ms, auto_inject=config.auto_inject)
             _push_transcription(text)
         else:
             print(f"\r   (nothing recognised){' ' * 10}")
@@ -469,7 +479,7 @@ def main():
         _is_recording.clear()
         if text:
             print(f"\r→  {text}{' ' * 10}")
-            inject_text(text, delay_ms=config.inject_delay_ms)
+            inject_text(text, delay_ms=config.inject_delay_ms, auto_inject=config.auto_inject)
             _push_transcription(text)
         else:
             print(f"\r   (nothing recognised){' ' * 10}")

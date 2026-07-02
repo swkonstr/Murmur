@@ -13,7 +13,7 @@ def detect_platform() -> str:
     return "x11"  # fallback for headless Linux
 
 
-def inject_text(text: str, delay_ms: int = 0):
+def inject_text(text: str, delay_ms: int = 0, auto_inject: bool = True):
     if delay_ms > 0:
         import time
 
@@ -22,15 +22,18 @@ def inject_text(text: str, delay_ms: int = 0):
     platform = detect_platform()
 
     if platform == "x11":
-        subprocess.run(
-            ["xdotool", "type", "--clearmodifiers", "--delay", "0", text],
-            check=True,
-        )
+        if auto_inject:
+            subprocess.run(
+                ["xdotool", "type", "--clearmodifiers", "--delay", "0", text],
+                check=True,
+            )
     elif platform == "wayland":
-        subprocess.run(["ydotool", "type", text], check=True)
+        if auto_inject:
+            subprocess.run(["ydotool", "type", text], check=True)
     elif platform == "windows":
         import pyautogui
         import pyperclip
 
         pyperclip.copy(text)
-        pyautogui.hotkey("ctrl", "v")
+        if auto_inject:
+            pyautogui.hotkey("ctrl", "v")

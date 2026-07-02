@@ -5,6 +5,14 @@ from pathlib import Path
 
 @dataclass
 class Config:
+    # Backend selection
+    backend: str = "whisper"  # "whisper" | "gigaam"
+
+    # GigaAM settings
+    gigaam_model: str = "v3_e2e_rnnt"
+    gigaam_device: str = "auto"  # "auto" | "cpu" | "cuda"
+
+    # Whisper settings
     model: str = "base"
     language: str = "de"
     hotkey: str = "F9"
@@ -12,7 +20,10 @@ class Config:
     compute_type: str = (
         "auto"  # "auto" | "int8" | "int8_float32" | "float16" | "float32"
     )
+
     inject_delay_ms: int = 0
+    auto_inject: bool = False
+    offline_mode: bool = False
     tray: bool = True
     overlay: bool = True
     overlay_always_on_top: bool = True
@@ -34,12 +45,17 @@ def load_config() -> Config:
         data = tomllib.load(f)
 
     return Config(
+        backend=data.get("backend", defaults.backend),
+        gigaam_model=data.get("gigaam_model", defaults.gigaam_model),
+        gigaam_device=data.get("gigaam_device", defaults.gigaam_device),
         model=data.get("model", defaults.model),
         language=data.get("language", defaults.language),
         hotkey=data.get("hotkey", defaults.hotkey),
         device=data.get("device", defaults.device),
         compute_type=data.get("compute_type", defaults.compute_type),
         inject_delay_ms=data.get("inject_delay_ms", defaults.inject_delay_ms),
+        auto_inject=data.get("auto_inject", defaults.auto_inject),
+        offline_mode=data.get("offline_mode", defaults.offline_mode),
         tray=data.get("tray", defaults.tray),
         overlay=data.get("overlay", defaults.overlay),
         overlay_always_on_top=data.get(
