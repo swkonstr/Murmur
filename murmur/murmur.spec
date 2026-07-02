@@ -12,11 +12,15 @@ from PyInstaller.utils.hooks import collect_all, collect_submodules
 # ── Collect packages that use dynamic imports / native extensions ─────────────
 
 _COLLECT_PKGS = [
-    "faster_whisper",
-    "ctranslate2",
-    "tokenizers",
+    "gigaam",
+    "torch",
+    "torchaudio",
+    "transformers",
+    "pyannote.audio",
     "huggingface_hub",
+    "tokenizers",
     "sounddevice",
+    "soundfile",
     "av",
     "numpy",
     "wx",
@@ -26,6 +30,7 @@ datas:         list = []
 binaries:      list = []
 hiddenimports: list = [
     "tomllib", "wave",
+    "murmur.transcribe_gigaam",
     "murmur_mcp", "murmur_mcp.main", "murmur_mcp.ipc_client",
     "anyio._backends._asyncio",
     # Full stdlib packages needed by openwakeword's dependency chain (requests,
