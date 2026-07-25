@@ -15,6 +15,7 @@ _STATE_COLORS = {
     "idle": wx.Colour(136, 136, 136),
     "recording": wx.Colour(221, 51, 51),
     "transcribing": wx.Colour(221, 153, 32),
+    "limit_reached": wx.Colour(230, 150, 30),
 }
 
 

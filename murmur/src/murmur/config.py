@@ -22,6 +22,7 @@ class Config:
     )
 
     inject_delay_ms: int = 0
+    max_recording_seconds: int = 25  # 0 = unlimited
     auto_inject: bool = False
     offline_mode: bool = False
     tray: bool = True

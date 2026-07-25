@@ -398,6 +398,25 @@ def main():
             args=(stop, recorder),
             daemon=True,
         ).start()
+        # Recording limit timer (0 = unlimited)
+        if config.max_recording_seconds > 0:
+            limit_event = threading.Event()
+            _anim["limit_event"] = limit_event
+
+            def _limit_timer():
+                limit_event.wait(timeout=config.max_recording_seconds)
+                if not limit_event.is_set():
+                    recorder._recording = False
+                    from .alert import play_alert
+                    play_alert()
+                    _set_state("limit_reached")
+                    print(
+                        f"\r◼  Limit reached ({config.max_recording_seconds}s)"
+                        f" — release key to transcribe{' ' * 10}",
+                        flush=True,
+                    )
+
+            threading.Thread(target=_limit_timer, daemon=True).start()
 
     def _finish():
         stop = _anim.pop("stop", None)
@@ -407,6 +426,11 @@ def main():
         print(f"\r◼  Transcribing …{' ' * (_BAR_WIDTH + 12)}", flush=True)
         with _transcribe_lock:
             audio = recorder.stop_and_get()
+            # Safety: GigaAM transcribe() hard limit is 25s
+            audio_dur = audio.size / 16000 if audio.size > 0 else 0
+            if audio_dur > 25:
+                print(f"\r  WARNING: audio {audio_dur:.1f}s exceeds 25s — truncating{' ' * 10}")
+                audio = audio[: 25 * 16000]
             try:
                 text = transcriber.transcribe(audio)
             except Exception as e:
@@ -435,6 +459,10 @@ def main():
         if not _is_recording.is_set():
             return
         _is_recording.clear()
+        # Cancel limit timer if running
+        limit_event = _anim.pop("limit_event", None)
+        if limit_event:
+            limit_event.set()
         threading.Thread(target=_finish, daemon=True).start()
 
     # ── IPC + hotkey ──────────────────────────────────────────────────────────
